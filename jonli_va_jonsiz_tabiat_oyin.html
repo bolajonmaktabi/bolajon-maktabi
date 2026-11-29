@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Jonli va jonsiz tabiat — o‘yin</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; min-height: 100vh; padding: 18px;
+      font-family: "Trebuchet MS", Arial, sans-serif;
+      background: linear-gradient(135deg, #b8f3ff, #e8ffd2 55%, #fff1bd);
+      display: flex; align-items: center; justify-content: center;
+      color: #24405a;
+    }
+    .game {
+      width: min(760px, 100%); background: #ffffff;
+      border: 5px solid #ffffff; border-radius: 30px;
+      box-shadow: 0 12px 35px #3c759333;
+      padding: clamp(18px, 4vw, 34px); text-align: center;
+    }
+    h1 { margin: 0 0 8px; color: #167c9a; font-size: clamp(26px, 5vw, 38px); }
+    .subtitle { margin: 0 0 20px; color: #577087; font-size: 18px; }
+    .topline { display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 12px; }
+    .pill { background: #e9f8ff; color: #176b8b; padding: 10px 16px; border-radius: 18px; font-weight: 800; }
+    .progress { height: 13px; background: #e8eef2; border-radius: 20px; overflow: hidden; margin: 10px 0 22px; }
+    .bar { height: 100%; width: 0%; background: linear-gradient(90deg, #52cf83, #20a9c8); transition: width .3s; }
+    .question-card {
+      background: linear-gradient(145deg, #fff8d9, #e8faff);
+      border: 3px dashed #a6dce8; border-radius: 25px;
+      padding: 22px 12px; margin-bottom: 22px;
+    }
+    .emoji { font-size: clamp(68px, 15vw, 105px); line-height: 1.2; }
+    .word { font-size: clamp(30px, 7vw, 46px); font-weight: 900; color: #284f73; margin-top: 8px; }
+    .prompt { font-size: 19px; font-weight: 700; margin: 0 0 14px; }
+    .answers { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+    button {
+      border: 0; border-radius: 20px; padding: 20px 12px;
+      font-size: clamp(17px, 3.5vw, 22px); font-weight: 900;
+      color: white; cursor: pointer; min-height: 82px;
+      box-shadow: 0 6px 0 #0000001c; transition: transform .12s, filter .12s;
+    }
+    button:active { transform: translateY(4px); box-shadow: 0 2px 0 #0000001c; }
+    button:focus-visible { outline: 4px solid #263b53; outline-offset: 3px; }
+    .living { background: #27b96b; }
+    .nonliving { background: #398de0; }
+    button:disabled { cursor: default; filter: saturate(.65); opacity: .8; }
+    .feedback { min-height: 74px; margin-top: 18px; padding: 14px; border-radius: 17px; font-size: 18px; font-weight: 700; line-height: 1.4; }
+    .feedback:empty { background: transparent; }
+    .correct { color: #126b38; background: #dcf9e6; }
+    .incorrect { color: #855000; background: #fff0c9; }
+    .next, .restart { background: #ff9d32; color: #fff; margin-top: 12px; min-height: 60px; padding: 15px 28px; }
+    .next[hidden], .restart[hidden] { display: none; }
+    .result-emoji { font-size: 76px; }
+    .result-score { font-size: 34px; color: #16814e; font-weight: 900; margin: 10px; }
+    .result-text { font-size: 20px; line-height: 1.5; }
+    @media (max-width: 520px) {
+      body { padding: 10px; }
+      .answers { grid-template-columns: 1fr; }
+      button { min-height: 68px; }
+      .topline { justify-content: center; }
+    }
+  </style>
+</head>
+<body>
+  <main class="game">
+    <h1>🌿 Jonli va jonsiz tabiat 🌞</h1>
+    <p class="subtitle">Keling, tabiatni birga o‘rganamiz!</p>
+
+    <section id="playScreen">
+      <div class="topline">
+        <div class="pill" id="questionCount">1 / 8-savol</div>
+        <div class="pill">⭐ Ball: <span id="score">0</span></div>
+      </div>
+      <div class="progress"><div class="bar" id="progressBar"></div></div>
+
+      <p class="prompt">Bu nima? U jonli tabiatmi yoki jonsiz tabiatmi?</p>
+      <div class="question-card">
+        <div class="emoji" id="emoji" aria-hidden="true">🌳</div>
+        <div class="word" id="word">Daraxt</div>
+      </div>
+
+      <div class="answers">
+        <button class="living" id="livingBtn">🌱 Jonli tabiat</button>
+        <button class="nonliving" id="nonlivingBtn">🪨 Jonsiz tabiat</button>
+      </div>
+      <div class="feedback" id="feedback" aria-live="polite"></div>
+      <button class="next" id="nextBtn" hidden>Keyingi savol ➜</button>
+    </section>
+
+    <section id="resultScreen" hidden>
+      <div class="result-emoji">🏆</div>
+      <h2>Barakalla!</h2>
+      <p class="result-text">Sen 8 ta savolning barchasini bajarding!</p>
+      <div class="result-score" id="finalScore">0 / 80 ball</div>
+      <p class="result-text" id="resultMessage"></p>
+      <button class="restart" id="restartBtn">🔄 Qayta o‘ynash</button>
+    </section>
+  </main>
+
+  <script>
+    const questions = [
+      { word: "Daraxt", emoji: "🌳", answer: "living", why: "Daraxt jonli, chunki u o‘sadi va suv ichadi." },
+      { word: "Tosh", emoji: "🪨", answer: "nonliving", why: "Tosh jonsiz, chunki u o‘smaydi va oziqlanmaydi." },
+      { word: "Mushuk", emoji: "🐱", answer: "living", why: "Mushuk jonli, chunki u nafas oladi, ovqatlanadi va harakat qiladi." },
+      { word: "Quyosh", emoji: "☀️", answer: "nonliving", why: "Quyosh jonsiz tabiatga kiradi. U tirik mavjudot kabi o‘smaydi va oziqlanmaydi." },
+      { word: "Gul", emoji: "🌷", answer: "living", why: "Gul jonli, chunki u o‘sadi, suv va yorug‘likka muhtoj." },
+      { word: "Suv", emoji: "💧", answer: "nonliving", why: "Suv jonsiz tabiatdir. U tirik emas, lekin barcha tirik mavjudotlarga kerak." },
+      { word: "Qush", emoji: "🐦", answer: "living", why: "Qush jonli, chunki u nafas oladi, oziqlanadi va uchadi." },
+      { word: "Bulut", emoji: "☁️", answer: "nonliving", why: "Bulut jonsiz tabiatdir. U tirik mavjudot kabi oziqlanmaydi va o‘smaydi." }
+    ];
+
+    let current = 0;
+    let score = 0;
+    let answered = false;
+
+    const $ = (id) => document.getElementById(id);
+    const livingBtn = $("livingBtn");
+    const nonlivingBtn = $("nonlivingBtn");
+
+    function showQuestion() {
+      answered = false;
+      const q = questions[current];
+      $("questionCount").textContent = `${current + 1} / 8-savol`;
+      $("score").textContent = score;
+      $("progressBar").style.width = `${(current / questions.length) * 100}%`;
+      $("emoji").textContent = q.emoji;
+      $("word").textContent = q.word;
+      $("feedback").textContent = "";
+      $("feedback").className = "feedback";
+      $("nextBtn").hidden = true;
+      livingBtn.disabled = false;
+      nonlivingBtn.disabled = false;
+    }
+
+    function choose(choice) {
+      if (answered) return;
+      answered = true;
+      const q = questions[current];
+      const correct = choice === q.answer;
+      livingBtn.disabled = true;
+      nonlivingBtn.disabled = true;
+
+      if (correct) {
+        score += 10;
+        $("feedback").textContent = "✅ To‘g‘ri! Barakalla! +10 ball. " + q.why;
+        $("feedback").className = "feedback correct";
+      } else {
+        const rightName = q.answer === "living" ? "Jonli tabiat" : "Jonsiz tabiat";
+        $("feedback").textContent = `🙂 Bu safar to‘g‘ri emas. Javob: ${rightName}. ${q.why}`;
+        $("feedback").className = "feedback incorrect";
+      }
+      $("score").textContent = score;
+      $("progressBar").style.width = `${((current + 1) / questions.length) * 100}%`;
+      $("nextBtn").hidden = false;
+      $("nextBtn").textContent = current === questions.length - 1 ? "Natijani ko‘rish 🏆" : "Keyingi savol ➜";
+    }
+
+    function nextQuestion() {
+      if (current < questions.length - 1) {
+        current++;
+        showQuestion();
+      } else {
+        $("playScreen").hidden = true;
+        $("resultScreen").hidden = false;
+        $("finalScore").textContent = `${score} / 80 ball`;
+        $("progressBar").style.width = "100%";
+        $("resultMessage").textContent =
+          score === 80 ? "Ajoyib! Sen tabiatni juda yaxshi bilasan! 🌟" :
+          score >= 50 ? "Juda yaxshi! Yana o‘ynab, bilimingni mustahkamla! 🌈" :
+          "Harakat qilganing uchun rahmat! Yana o‘ynab ko‘r — albatta uddalaysan! 💚";
+      }
+    }
+
+    function restart() {
+      current = 0;
+      score = 0;
+      $("resultScreen").hidden = true;
+      $("playScreen").hidden = false;
+      showQuestion();
+    }
+
+    livingBtn.addEventListener("click", () => choose("living"));
+    nonlivingBtn.addEventListener("click", () => choose("nonliving"));
+    $("nextBtn").addEventListener("click", nextQuestion);
+    $("restartBtn").addEventListener("click", restart);
+
+    showQuestion();
+  </script>
+</body>
+</html>
